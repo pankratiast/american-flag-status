@@ -4,6 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>U.S. Flag Status</title>
+  <meta name="description" content="Is the American flag at half-staff today? Live federal and state flag status.">
+  <meta name="theme-color" content="#0a1628">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 19 10'%3E%3Crect width='19' height='10' fill='%23B22234'/%3E%3Cpath d='M0 1.15h19M0 2.7h19M0 4.23h19M0 5.77h19M0 7.3h19M0 8.85h19' stroke='%23fff' stroke-width='.77'/%3E%3Crect width='7.6' height='5.38' fill='%233C3B6E'/%3E%3C/svg%3E">
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
 
@@ -116,7 +119,7 @@
     /* Waving flag */
     .flag {
       width: 180px;
-      height: 105px;
+      height: 95px;
       position: relative;
       overflow: hidden;
       border-radius: 0 2px 2px 0;
@@ -167,7 +170,7 @@
 
     .canton-star {
       color: #fff;
-      font-size: 6.5px;
+      font-size: 6px;
       line-height: 1;
       text-align: center;
     }
@@ -199,6 +202,12 @@
       color: #c8e6c9;
     }
 
+    .status-badge.unknown {
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.25);
+      color: rgba(255,255,255,0.75);
+    }
+
     .status-badge.half {
       background: linear-gradient(135deg, #4a1c1c, #6d2020);
       border: 1px solid #b22234;
@@ -220,6 +229,7 @@
 
     h1 .highlight.full-color { color: #81c784; }
     h1 .highlight.half-color { color: #ef9a9a; }
+    h1 .highlight.unknown-color { color: rgba(255,255,255,0.7); }
 
     .reason {
       font-size: 1.15rem;
@@ -237,8 +247,30 @@
       transition: border-color 0.3s;
     }
 
-    .reason a:hover {
+    .reason a:hover,
+    .reason a:focus-visible {
       border-bottom-color: #90caf9;
+    }
+
+    .retry {
+      margin-top: 0.75rem;
+      background: transparent;
+      border: 1px solid rgba(255,255,255,0.3);
+      color: rgba(255,255,255,0.8);
+      font: inherit;
+      font-size: 0.8rem;
+      font-style: normal;
+      letter-spacing: 1px;
+      padding: 0.35rem 1rem;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    .retry:hover { border-color: rgba(255,255,255,0.6); }
+
+    :focus-visible {
+      outline: 2px solid #90caf9;
+      outline-offset: 3px;
     }
 
     .divider {
@@ -265,7 +297,22 @@
     /* Loading state */
     .loading .status-badge,
     .loading h1,
-    .loading .reason { opacity: 0.3; }
+    .loading .reason { opacity: 0.3; transition: opacity 0.3s; }
+
+    .updated {
+      font-size: 0.7rem;
+      color: rgba(255,255,255,0.3);
+      letter-spacing: 1px;
+      margin-top: 0.5rem;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation: none !important;
+        transition: none !important;
+      }
+      .star { opacity: 0.35; }
+    }
 
     /* State selector */
     .state-select {
@@ -299,9 +346,9 @@
 
     @media (max-width: 500px) {
       h1 { font-size: 1.7rem; }
-      .flag { width: 140px; height: 82px; }
+      .flag { width: 140px; height: 74px; }
       .flag-canton { width: 56px; }
-      .canton-star { font-size: 5px !important; }
+      .canton-star { font-size: 5px; }
       .flag-assembly { height: 280px; }
       .pole { height: 280px; }
       .flag-wrapper.half-staff { top: 95px; }
@@ -342,23 +389,28 @@
     <div class="date-display" id="dateDisplay"></div>
 
     <div class="state-select">
-      <select id="stateSelect" aria-label="Select state">
-        <option value="">Federal</option>
+      <select id="stateSelect" aria-label="Select jurisdiction">
+        <option value="">Federal (nationwide)</option>
       </select>
     </div>
 
-    <div class="status-badge full" id="statusBadge">Loading</div>
+    <div id="status" aria-live="polite">
+      <div class="status-badge unknown" id="statusBadge">Loading</div>
 
-    <h1 id="headline">
-      The flag is flying
-      <span class="highlight full-color" id="headlineStatus">...</span>
-    </h1>
+      <h1 id="headline">
+        <span id="headlineLead">The flag is flying</span>
+        <span class="highlight unknown-color" id="headlineStatus">&hellip;</span>
+      </h1>
 
-    <p class="reason" id="reason"></p>
+      <p class="reason" id="reason"></p>
+    </div>
+
+    <noscript><p class="reason">JavaScript is required to load the current flag status.</p></noscript>
 
     <hr class="divider">
 
     <p class="source">Data from <a href="https://halfstaff.org" target="_blank" rel="noopener">halfstaff.org</a></p>
+    <p class="updated" id="updated"></p>
   </div>
 
   <script>
@@ -408,7 +460,7 @@
       ['OR','Oregon'],['PA','Pennsylvania'],['RI','Rhode Island'],['SC','South Carolina'],
       ['SD','South Dakota'],['TN','Tennessee'],['TX','Texas'],['UT','Utah'],
       ['VT','Vermont'],['VA','Virginia'],['WA','Washington'],['WV','West Virginia'],
-      ['WI','Wisconsin'],['WY','Wyoming']
+      ['WI','Wisconsin'],['WY','Wyoming'],['DC','District of Columbia']
     ];
 
     const select = document.getElementById('stateSelect');
@@ -419,43 +471,117 @@
       select.appendChild(opt);
     });
 
-    // Date display
+    var API = 'https://halfstaff.org/wp-json/halfstaff/v1/widget';
+    var REFRESH_MS = 15 * 60 * 1000;
+    var STORAGE_KEY = 'flagStatus.state';
+    var stateNames = {};
+    states.forEach(function (s) { stateNames[s[0]] = s[1]; });
+
+    var app = document.getElementById('app');
+    var statusEl = document.getElementById('status');
+    var wrapper = document.getElementById('flagWrapper');
+    var badge = document.getElementById('statusBadge');
+    var lead = document.getElementById('headlineLead');
+    var headline = document.getElementById('headlineStatus');
+    var reason = document.getElementById('reason');
+    var updated = document.getElementById('updated');
+
+    // Date display (kept current across midnight)
     function updateDate() {
-      var now = new Date();
       var opts = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
-      document.getElementById('dateDisplay').textContent = now.toLocaleDateString('en-US', opts);
+      document.getElementById('dateDisplay').textContent = new Date().toLocaleDateString('en-US', opts);
     }
     updateDate();
 
-    // Fetch flag status
-    function fetchStatus(stateCode) {
-      var url = 'https://halfstaff.org/wp-json/halfstaff/v1/widget';
-      if (stateCode) url += '?state=' + encodeURIComponent(stateCode);
+    // Only allow http(s) links from the API
+    function safeUrl(u) {
+      try {
+        var url = new URL(u, 'https://halfstaff.org/');
+        return (url.protocol === 'https:' || url.protocol === 'http:') ? url.href : null;
+      } catch (e) { return null; }
+    }
 
-      fetch(url)
-        .then(function (r) { return r.json(); })
-        .then(function (data) { render(data); })
-        .catch(function () {
-          render({ type: 'error' });
+    // API titles may contain HTML entities (WordPress); decode without executing markup
+    function plainText(html) {
+      var doc = new DOMParser().parseFromString(String(html), 'text/html');
+      return (doc.body.textContent || '').trim();
+    }
+
+    function setReason(lines, link, linkText) {
+      reason.replaceChildren();
+      lines.forEach(function (line, i) {
+        if (i) reason.appendChild(document.createElement('br'));
+        reason.appendChild(document.createTextNode(line));
+      });
+      if (link) {
+        reason.appendChild(document.createElement('br'));
+        var a = document.createElement('a');
+        a.href = link;
+        a.target = '_blank';
+        a.rel = 'noopener';
+        a.textContent = linkText || 'Read more';
+        reason.appendChild(a);
+      }
+    }
+
+    var controller = null;
+    var currentState = '';
+
+    function fetchStatus(stateCode) {
+      currentState = stateCode;
+      if (controller) controller.abort();
+      controller = new AbortController();
+      var signal = controller.signal;
+
+      var url = API + (stateCode ? '?state=' + encodeURIComponent(stateCode) : '');
+      app.classList.add('loading');
+      statusEl.setAttribute('aria-busy', 'true');
+
+      fetch(url, { signal: signal, cache: 'no-store' })
+        .then(function (r) {
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          return r.json();
+        })
+        .then(function (data) {
+          if (signal.aborted) return;
+          render(data || {}, stateCode);
+          updated.textContent = 'Updated ' + new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+        })
+        .catch(function (err) {
+          if (err.name === 'AbortError') return;
+          render({ type: 'error' }, stateCode);
+        })
+        .finally(function () {
+          if (signal.aborted) return;
+          app.classList.remove('loading');
+          statusEl.removeAttribute('aria-busy');
         });
     }
 
-    function render(data) {
-      var wrapper = document.getElementById('flagWrapper');
-      var badge = document.getElementById('statusBadge');
-      var headline = document.getElementById('headlineStatus');
-      var reason = document.getElementById('reason');
+    function render(data, stateCode) {
+      var place = stateCode ? stateNames[stateCode] : '';
+      lead.textContent = place ? 'In ' + place + ', the flag is flying' : 'The flag is flying';
 
       if (data.type === 'error') {
-        badge.className = 'status-badge half';
+        wrapper.className = 'flag-wrapper full-staff';
+        badge.className = 'status-badge unknown';
         badge.textContent = 'Unavailable';
-        headline.textContent = 'Status unavailable';
-        headline.className = 'highlight half-color';
-        reason.innerHTML = 'Unable to retrieve flag status. Please try again later.';
+        lead.textContent = 'Flag status';
+        headline.textContent = 'is unavailable';
+        headline.className = 'highlight unknown-color';
+        setReason(['Unable to reach halfstaff.org right now.']);
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'retry';
+        btn.textContent = 'Try again';
+        btn.addEventListener('click', function () { fetchStatus(currentState); });
+        reason.appendChild(document.createElement('br'));
+        reason.appendChild(btn);
+        document.title = 'U.S. Flag Status';
         return;
       }
 
-      var isHalf = data.type && data.type !== 'none';
+      var isHalf = !!data.type && data.type !== 'none';
 
       if (isHalf) {
         wrapper.className = 'flag-wrapper half-staff';
@@ -463,30 +589,56 @@
         badge.textContent = 'Half-Staff';
         headline.textContent = 'at half-staff';
         headline.className = 'highlight half-color';
-
-        var reasonText = data.title || 'A half-staff proclamation is in effect.';
-        if (data.link) {
-          reason.innerHTML = reasonText + '<br><a href="' + data.link + '" target="_blank" rel="noopener">Read more</a>';
-        } else {
-          reason.innerHTML = reasonText;
-        }
+        var title = plainText(data.title || data.name || '') || 'A half-staff proclamation is in effect.';
+        setReason([title], safeUrl(data.link || data.url || ''));
+        document.title = 'Half-Staff' + (place ? ' in ' + place : '') + ' · U.S. Flag Status';
       } else {
         wrapper.className = 'flag-wrapper full-staff';
         badge.className = 'status-badge full';
         badge.textContent = 'Full Staff';
         headline.textContent = 'proudly at full staff';
         headline.className = 'highlight full-color';
-        reason.innerHTML = 'No half-staff proclamation is currently in effect.<br>Fly your flag with pride.';
+        setReason(['No half-staff proclamation is currently in effect.', 'Fly your flag with pride.']);
+        document.title = 'Full Staff' + (place ? ' in ' + place : '') + ' · U.S. Flag Status';
       }
     }
 
-    // State change handler
-    select.addEventListener('change', function () {
-      fetchStatus(this.value);
+    // Initial state: ?state=XX in the URL wins, then the last choice, then federal
+    function initialState() {
+      var fromUrl = (new URLSearchParams(location.search).get('state') || '').toUpperCase();
+      if (stateNames[fromUrl]) return fromUrl;
+      try {
+        var saved = localStorage.getItem(STORAGE_KEY) || '';
+        if (stateNames[saved]) return saved;
+      } catch (e) {}
+      return '';
+    }
+
+    function applyState(code) {
+      try { localStorage.setItem(STORAGE_KEY, code); } catch (e) {}
+      var url = new URL(location.href);
+      if (code) url.searchParams.set('state', code); else url.searchParams.delete('state');
+      try { history.replaceState(null, '', url); } catch (e) {}
+      fetchStatus(code);
+    }
+
+    select.addEventListener('change', function () { applyState(this.value); });
+
+    // Keep the status fresh while the page is open, and catch up when the tab is revisited
+    var lastFetch = Date.now();
+    function refresh() {
+      updateDate();
+      lastFetch = Date.now();
+      fetchStatus(currentState);
+    }
+    setInterval(function () { if (!document.hidden) refresh(); }, REFRESH_MS);
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden && Date.now() - lastFetch > REFRESH_MS) refresh();
     });
 
     // Initial load
-    fetchStatus('');
+    select.value = initialState();
+    fetchStatus(select.value);
   </script>
 
 </body>
